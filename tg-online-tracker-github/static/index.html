@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TG Online Tracker — Мониторинг онлайна Telegram</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">TG</div>
+        <div>
+          <h1>TG Online Tracker</h1>
+          <p class="subtitle">Мониторинг и логирование онлайна в Telegram</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="tgStatusPill" class="status-pill status-warn" title="Состояние подключения к Telegram">
+          <span class="dot"></span>
+          <span id="tgStatusText">Проверка подключения...</span>
+        </div>
+        <button id="btnPollNow" class="btn btn-secondary" title="Принудительно проверить статусы сейчас">
+          Обновить сейчас
+        </button>
+        <button id="btnOpenAuthModal" class="btn btn-primary">
+          Настройка Telegram
+        </button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <!-- Left sidebar: add & manage tracked users -->
+      <aside class="sidebar card">
+        <div class="card-header">
+          <h2>Отслеживаемые люди</h2>
+          <span id="usersCountBadge" class="badge">0</span>
+        </div>
+
+        <form id="addUserForm" class="add-user-form">
+          <div class="form-group">
+            <label for="userIdentifier">Username, телефон или ID</label>
+            <input
+              id="userIdentifier"
+              type="text"
+              placeholder="@username, +79991234567 или 123456789"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label for="userDisplayName">Имя в списке (необязательно)</label>
+            <input
+              id="userDisplayName"
+              type="text"
+              placeholder="Например: Алексей (работа)"
+            />
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">+ Добавить человека</button>
+          <div id="addUserError" class="inline-error hidden"></div>
+        </form>
+
+        <div id="usersList" class="users-list">
+          <div class="empty-state">Загрузка списка...</div>
+        </div>
+      </aside>
+
+      <!-- Right content: chart + logs -->
+      <section class="content-col">
+        <!-- Chart panel -->
+        <div class="card chart-card">
+          <div class="card-header chart-header">
+            <div>
+              <h2 id="chartTitle">График онлайна</h2>
+              <p id="chartSubtitle" class="muted">Выберите человека слева для просмотра графика активности</p>
+            </div>
+            <div class="chart-controls">
+              <div class="segmented" id="periodButtons">
+                <button type="button" class="seg-btn active" data-days="1">День</button>
+                <button type="button" class="seg-btn" data-days="7">7 дней</button>
+                <button type="button" class="seg-btn" data-days="14">14 дней</button>
+                <button type="button" class="seg-btn" data-days="30">30 дней</button>
+              </div>
+              <input id="chartDateInput" type="date" class="date-input" title="Конечная дата периода" />
+            </div>
+          </div>
+
+          <div class="kpi-grid" id="kpiGrid">
+            <div class="kpi-box">
+              <span class="kpi-label">Всего в сети</span>
+              <strong id="kpiTotalTime">—</strong>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">Сессий</span>
+              <strong id="kpiSessions">—</strong>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">Средняя сессия</span>
+              <strong id="kpiAvgSession">—</strong>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">Макс. сессия</span>
+              <strong id="kpiMaxSession">—</strong>
+            </div>
+          </div>
+
+          <div class="timeline-section">
+            <div class="section-label">
+              <span>Лента онлайна за сутки (<span id="timelineDateLabel">—</span>)</span>
+              <span class="muted">Наведите на отрезок для деталей</span>
+            </div>
+            <div class="timeline-bar-wrap">
+              <div id="timelineBar" class="timeline-bar"></div>
+              <div class="timeline-axis">
+                <span>00:00</span>
+                <span>04:00</span>
+                <span>08:00</span>
+                <span>12:00</span>
+                <span>16:00</span>
+                <span>20:00</span>
+                <span>24:00</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bar-chart-section">
+            <div class="section-label">
+              <span id="barChartLabel">Активность по часам (минуты в сети)</span>
+            </div>
+            <div class="svg-chart-wrap" id="barChartWrap">
+              <svg id="barChartSvg" viewBox="0 0 800 220" preserveAspectRatio="none"></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Logs panel -->
+        <div class="card logs-card">
+          <div class="card-header logs-header">
+            <div class="logs-title-group">
+              <h2>Логи активности</h2>
+              <div class="segmented" id="logsModeButtons">
+                <button type="button" class="seg-btn active" data-mode="sessions">Сессии (вход / выход)</button>
+                <button type="button" class="seg-btn" data-mode="logs">События (сырой лог)</button>
+              </div>
+            </div>
+
+            <div class="logs-filters">
+              <select id="logUserFilter" class="select-input">
+                <option value="">Все люди</option>
+              </select>
+              <select id="logStatusFilter" class="select-input hidden">
+                <option value="">Все статусы</option>
+                <option value="online">В сети</option>
+                <option value="offline">Вышел из сети</option>
+                <option value="recently">Был недавно</option>
+                <option value="hidden">Скрыт</option>
+              </select>
+              <button id="btnExportCsv" type="button" class="btn btn-secondary">Экспорт CSV</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="logs-table" id="logsTable">
+              <thead id="logsTableHead"></thead>
+              <tbody id="logsTableBody">
+                <tr><td colspan="5" class="empty-cell">Нет записей</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Tooltip -->
+  <div id="chartTooltip" class="tooltip hidden"></div>
+
+  <!-- Telegram Auth Modal -->
+  <div id="authModal" class="modal-backdrop hidden">
+    <div class="modal card">
+      <div class="modal-header">
+        <h3>Подключение аккаунта Telegram</h3>
+        <button id="btnCloseAuthModal" class="icon-btn" title="Закрыть">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="muted info-box">
+          Для проверки онлайна используется MTProto-клиент (ваш аккаунт Telegram), так как обычные боты не видят статус «в сети».
+          Получите <code>API ID</code> и <code>API Hash</code> на
+          <a href="https://my.telegram.org" target="_blank" rel="noreferrer">my.telegram.org</a>
+          (раздел <em>API development tools</em>).
+        </p>
+
+        <div id="authCurrentAccount" class="account-banner hidden"></div>
+        <div id="authModalError" class="inline-error hidden"></div>
+
+        <!-- Step 1: API credentials -->
+        <form id="tgConfigForm" class="stack-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="cfgApiId">API ID</label>
+              <input id="cfgApiId" type="number" placeholder="12345678" required />
+            </div>
+            <div class="form-group">
+              <label for="cfgPollInterval">Интервал опроса (сек)</label>
+              <input id="cfgPollInterval" type="number" min="5" max="300" value="20" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="cfgApiHash">API Hash</label>
+            <input id="cfgApiHash" type="text" placeholder="0123456789abcdef0123456789abcdef" required />
+          </div>
+          <div class="form-group">
+            <label for="cfgPhone">Номер телефона (в международном формате)</label>
+            <input id="cfgPhone" type="text" placeholder="+79991234567" required />
+          </div>
+          <div class="modal-actions">
+            <button type="submit" class="btn btn-primary">Подключиться / Отправить код</button>
+            <button id="btnLogoutTg" type="button" class="btn btn-danger hidden">Выйти из аккаунта</button>
+          </div>
+        </form>
+
+        <!-- Step 2: Verification code -->
+        <form id="tgCodeForm" class="stack-form hidden">
+          <div class="form-group">
+            <label for="cfgCode">Код подтверждения из Telegram</label>
+            <input id="cfgCode" type="text" placeholder="12345" autocomplete="one-time-code" required />
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Подтвердить код</button>
+        </form>
+
+        <!-- Step 3: 2FA password -->
+        <form id="tgPasswordForm" class="stack-form hidden">
+          <div class="form-group">
+            <label for="cfgPassword">Облачный пароль (2FA)</label>
+            <input id="cfgPassword" type="password" placeholder="Введите пароль двухфакторной защиты" required />
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Войти с паролем</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
